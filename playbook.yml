@@ -1,0 +1,18 @@
+---
+# Initial housekeeping for Raspberry Pi OS before configuring a public NTP server.
+# Run on the Pi itself (localhost) after cloning this repo.
+
+- name: Housekeeping — update package index and installed packages
+  hosts: local
+  gather_facts: true
+  tasks:
+    - name: Refresh apt package index
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Upgrade all installed packages
+      ansible.builtin.apt:
+        upgrade: dist
+        autoremove: true
+        autoclean: true
