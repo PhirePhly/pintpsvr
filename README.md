@@ -5,6 +5,8 @@ This repository contains an [Ansible](https://docs.ansible.com/) playbook that c
 ## What this playbook does
 
 - **Housekeeping**: `apt` update / full upgrade (`dist`), autoremove, autoclean.
+- **Automatic security updates**: installs **unattended-upgrades** and configures `/etc/apt/apt.conf.d/20auto-upgrades` for daily package list updates and unattended security upgrades (toggle with `unattended_security_upgrades`).
+- **GitHub SSH keys** (optional): if `github_ssh_keys_users` is non-empty in `group_vars`, fetches `https://github.com/<user>.keys` for each username and merges those lines into `authorized_keys` for `github_ssh_keys_target_user` (defaults to the Ansible user / `ansible_user_id`).
 - **systemd-timesyncd**: stopped, disabled, and masked (conflicts with **ntpsec**).
 - **ntpsec**: upstream **pool.ntp.org** pools, optional **GPS/PPS** via **gpsd** (`refclock shm`), public **restrict** lines with **limited** / **kod**, and **discard** limits for overload mitigation.
 - **gpsd**: configured from variables (default serial device); started when enabled.
@@ -57,6 +59,9 @@ Configuration is read from `ansible.cfg`, `inventory/hosts.ini`, and `group_vars
 
 | Variable | Purpose |
 |----------|---------|
+| `unattended_security_upgrades` | When `true`, install `unattended-upgrades` and enable APT periodic + unattended security upgrades |
+| `github_ssh_keys_users` | List of GitHub usernames; when non-empty, import each user’s `*.keys` into `authorized_keys` |
+| `github_ssh_keys_target_user` | Local account that receives imported keys (default `{{ ansible_user_id }}`; requires `gather_facts`) |
 | `ntp_pools` | List of pool hostnames for `pool` directives |
 | `ntpsec_enable_gpsd` | When `true`, configure gpsd, PPS refclock, and ordering after gpsd |
 | `gpsd_devices` | Device passed to `GPSD_DEVICES` (e.g. `/dev/ttyAMA0`, `/dev/ttyUSB0`) |
@@ -67,7 +72,8 @@ Configuration is read from `ansible.cfg`, `inventory/hosts.ini`, and `group_vars
 
 ## Warnings
 
-- **SSH**: With `ssh_disable_password_auth: true`, you **must** log in with an SSH key before relying on remote access. For an initial setup you can set `ssh_disable_password_auth: false` in `group_vars/all.yml`, deploy keys, then flip it back and re-run.
+- **SSH**: With `ssh_disable_password_auth: true`, you **must** log in with an SSH key before relying on remote access. Import keys first (for example via `github_ssh_keys_users`) or set `ssh_disable_password_auth: false` until keys work, then re-run.
+- **GitHub keys**: The Pi needs outbound HTTPS to `github.com` during the playbook run when `github_ssh_keys_users` is set. Keys are merged (not exclusive); remove stale keys manually if a GitHub user rotates keys.
 - **GPS**: Set `gpsd_devices` to your actual receiver. Without a device, gpsd may fail; you can set `ntpsec_enable_gpsd: false` to use only pool upstreams.
 - **nftables / fail2ban**: Do not use `nft flush ruleset` outside this playbook; it would remove fail2ban’s `f2b-table`. This playbook only removes/recreates its own `pintpsvr_*` tables.
 - **NTP Pool**: Joining [the NTP Pool](https://www.pool.ntp.org/) and meeting their requirements is a separate manual step.

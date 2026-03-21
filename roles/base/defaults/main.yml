@@ -1,0 +1,3 @@
+---
+# Matches typical lines in https://github.com/<user>.keys (rsa, ed25519, ecdsa, security keys)
+github_ssh_pubkey_line_regex: '^(ssh-|ecdsa-sha2|sk-ssh-ed25519|sk-ecdsa-sha2)'

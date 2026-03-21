@@ -1,4 +1,12 @@
 ---
+# Automatic security updates (unattended-upgrades + APT periodic)
+unattended_security_upgrades: true
+
+# GitHub usernames: public keys from https://github.com/<user>.keys are merged into
+# authorized_keys for github_ssh_keys_target_user (skip when list is empty).
+github_ssh_keys_users: []
+github_ssh_keys_target_user: "{{ ansible_user_id }}"
+
 # NTP upstream pools (ntpsec pool directive)
 ntp_pools:
   - "0.pool.ntp.org"

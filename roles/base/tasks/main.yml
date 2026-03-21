@@ -10,6 +10,23 @@
     autoremove: true
     autoclean: true
 
+- name: Install unattended-upgrades for automatic security updates
+  ansible.builtin.apt:
+    name: unattended-upgrades
+    state: present
+  when: unattended_security_upgrades | bool
+
+- name: Enable scheduled APT periodic updates and unattended security upgrades
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    mode: "0644"
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Download-Upgradeable-Packages "1";
+      APT::Periodic::AutocleanInterval "7";
+      APT::Periodic::Unattended-Upgrade "1";
+  when: unattended_security_upgrades | bool
+
 - name: Disable and mask systemd-timesyncd (conflicts with ntpsec)
   ansible.builtin.systemd:
     name: systemd-timesyncd.service
@@ -39,3 +56,50 @@
       - gpsd
       - gpsd-clients
     state: present
+
+- name: Resolve home directory for GitHub SSH key import
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ github_ssh_keys_target_user }}"
+  when: github_ssh_keys_users | length > 0
+
+- name: Set paths for GitHub authorized_keys import
+  ansible.builtin.set_fact:
+    github_ssh_home: "{{ ansible_facts.getent_passwd[github_ssh_keys_target_user][4] }}"
+    github_ssh_authorized_keys_path: "{{ ansible_facts.getent_passwd[github_ssh_keys_target_user][4] }}/.ssh/authorized_keys"
+  when: github_ssh_keys_users | length > 0
+
+- name: Ensure .ssh exists for GitHub key import
+  ansible.builtin.file:
+    path: "{{ github_ssh_home }}/.ssh"
+    state: directory
+    owner: "{{ github_ssh_keys_target_user }}"
+    group: "{{ github_ssh_keys_target_user }}"
+    mode: "0700"
+  when: github_ssh_keys_users | length > 0
+
+- name: Fetch GitHub users public keys
+  ansible.builtin.uri:
+    url: "https://github.com/{{ item }}.keys"
+    return_content: true
+    status_code: 200
+  loop: "{{ github_ssh_keys_users }}"
+  register: github_keys_fetch
+  when: github_ssh_keys_users | length > 0
+
+- name: Build merged list of ssh public key lines
+  ansible.builtin.set_fact:
+    github_ssh_key_lines: "{{ github_ssh_key_lines | default([]) + (item.content | split('\n') | map('trim') | select('match', github_ssh_pubkey_line_regex) | list) }}"
+  loop: "{{ github_keys_fetch.results }}"
+  when: github_ssh_keys_users | length > 0
+
+- name: Merge GitHub keys into authorized_keys
+  ansible.builtin.lineinfile:
+    path: "{{ github_ssh_authorized_keys_path }}"
+    line: "{{ item }}"
+    create: true
+    mode: "0600"
+    owner: "{{ github_ssh_keys_target_user }}"
+    group: "{{ github_ssh_keys_target_user }}"
+  loop: "{{ github_ssh_key_lines | default([]) }}"
+  when: github_ssh_key_lines | default([]) | length > 0
