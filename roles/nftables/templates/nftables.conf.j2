@@ -1,0 +1,42 @@
+# Managed by Ansible (pintpsvr). Tables are flushed/recreated by the playbook only
+# (fail2ban uses a separate inet f2b-table).
+
+table inet pintpsvr_raw {
+    chain prerouting {
+        type filter hook prerouting priority -300; policy accept;
+        # High-volume NTP: skip conntrack for UDP/123 to avoid state table pressure
+        udp dport 123 notrack
+    }
+}
+
+table inet pintpsvr_filter {
+    chain input {
+        type filter hook input priority 0; policy drop;
+        iif lo accept
+        ct state established,related accept
+        tcp dport 22 accept
+        udp dport 123 accept
+        icmp type destination-unreachable accept
+        icmp type time-exceeded accept
+        icmp type parameter-problem accept
+        icmp type echo-request limit rate 5/second accept
+        icmpv6 type destination-unreachable accept
+        icmpv6 type packet-too-big accept
+        icmpv6 type time-exceeded accept
+        icmpv6 type parameter-problem accept
+        icmpv6 type nd-router-solicit accept
+        icmpv6 type nd-router-advert accept
+        icmpv6 type nd-neighbor-solicit accept
+        icmpv6 type nd-neighbor-advert accept
+        icmpv6 type nd-redirect accept
+        icmpv6 type echo-request limit rate 5/second accept
+    }
+
+    chain forward {
+        type filter hook forward priority 0; policy drop;
+    }
+
+    chain output {
+        type filter hook output priority 0; policy accept;
+    }
+}

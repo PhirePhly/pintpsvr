@@ -1,21 +1,32 @@
 # pintpsvr — Public NTP server on Raspberry Pi 4 (Ansible)
 
-This repository contains an [Ansible](https://docs.ansible.com/) playbook used to configure a **Raspberry Pi 4** running **Raspberry Pi OS** as a **public Network Time Protocol (NTP) server**. The playbook is meant to be run **on the Pi itself**, targeting `localhost`, so you can deploy by SSHing in (or at the console), cloning the repo, and running Ansible locally.
+This repository contains an [Ansible](https://docs.ansible.com/) playbook that configures a **Raspberry Pi 4** running **Raspberry Pi OS** as a **public Network Time Protocol (NTP) server**. Run the playbook **on the Pi** (targeting `localhost`): clone the repo, install Ansible, and run `ansible-playbook`.
 
-Right now the playbook only performs **initial housekeeping**: refreshing the APT package index and upgrading installed packages. Additional NTP-specific configuration will be added in later commits; see [Planned playbook work](#planned-playbook-work) for a review list.
+## What this playbook does
+
+- **Housekeeping**: `apt` update / full upgrade (`dist`), autoremove, autoclean.
+- **systemd-timesyncd**: stopped, disabled, and masked (conflicts with **ntpsec**).
+- **ntpsec**: upstream **pool.ntp.org** pools, optional **GPS/PPS** via **gpsd** (`refclock shm`), public **restrict** lines with **limited** / **kod**, and **discard** limits for overload mitigation.
+- **gpsd**: configured from variables (default serial device); started when enabled.
+- **Firewall**: **nftables** replaces ad hoc rules. **UDP/123** is marked **`notrack`** in the **raw** prerouting hook so high client churn does not fill conntrack. **IPv4 and IPv6** rules allow SSH (**TCP/22**), NTP (**UDP/123**), basic ICMP/ICMPv6 (including neighbor discovery), and limited echo-request.
+- **SSH**: drop-in under `/etc/ssh/sshd_config.d/` — no root login, pubkey auth; optional password auth off (default).
+- **fail2ban**: **sshd** jail with **nftables** ban actions.
+- **Sanity**: asserts **ntpsec** is active and prints **`ntpq -pn`** for offset / reach / stratum (sync may take minutes after first boot).
+
+**ufw** is disabled if present; it is not removed unless you set `ufw_remove: true` in inventory (see `group_vars/all.yml`).
 
 ## Prerequisites on Raspberry Pi OS
 
-Install Ansible and SSH support for running playbooks against `localhost`:
+Install Ansible (and optional helpers):
 
 ```bash
 sudo apt update
 sudo apt install -y ansible sshpass openssh-client
 ```
 
-`sshpass` is optional but useful if you later use password-based SSH from Ansible; for local `connection=local` runs it is not required.
+`sshpass` is only needed for password-based remote Ansible; it is not required for `connection=local` on the Pi.
 
-If you prefer an isolated Python environment instead of the distro package:
+Optional venv install:
 
 ```bash
 sudo apt update
@@ -27,42 +38,40 @@ pip install ansible
 
 ## How to run this playbook
 
-From the directory that contains `playbook.yml` (after cloning this repository on the Pi):
+From the repository directory on the Pi:
 
 ```bash
 cd /path/to/pintpsvr
 ansible-playbook playbook.yml
 ```
 
-If your user account prompts for a `sudo` password, use:
+If `sudo` prompts for a password:
 
 ```bash
 ansible-playbook playbook.yml --ask-become-pass
 ```
 
-Ansible will use `ansible.cfg` and `inventory/hosts.ini`, escalate privileges with `sudo` where needed, and apply the tasks in `playbook.yml`.
+Configuration is read from `ansible.cfg`, `inventory/hosts.ini`, and `group_vars/all.yml`.
 
-## Planned playbook work (review before implementation)
+## Variables (`group_vars/all.yml`)
 
-Use this as a checklist for the rest of the public NTP server setup—not all items may apply to your network or policy.
+| Variable | Purpose |
+|----------|---------|
+| `ntp_pools` | List of pool hostnames for `pool` directives |
+| `ntpsec_enable_gpsd` | When `true`, configure gpsd, PPS refclock, and ordering after gpsd |
+| `gpsd_devices` | Device passed to `GPSD_DEVICES` (e.g. `/dev/ttyAMA0`, `/dev/ttyUSB0`) |
+| `gpsd_options` | Extra gpsd flags (default `-n`) |
+| `ntp_listen_interfaces` | Empty = listen on all interfaces; otherwise `interface ignore wildcard` + per-address `interface listen` |
+| `ssh_disable_password_auth` | When `true`, password and keyboard-interactive SSH login are disabled — **ensure your SSH public key works first** |
+| `ufw_remove` | When `true`, purge the `ufw` package after disabling it |
 
-1. **Time sync daemon** — Choose and install **Chrony** or **systemd-timesyncd**/classic **ntp**; ensure only one client/server stack owns port 123 and system clock discipline.
-2. **NTP server role** — Configure the daemon to **serve time** to clients (not only sync upstream), including **listen addresses** and **allowed client networks** or public service policy.
-3. **Upstream sources** — Configure **pool servers** or **your ISP/stratum-1** sources; document **NTP Pool Project** participation if you join the pool.
-4. **Leap seconds / orphan mode** — Decide handling for **offline** or **upstream loss** scenarios (e.g. orphan stratum) if you care about long autonomous operation.
-5. **Firewall** — **nftables** or **ufw**: allow **UDP 123** (and **TCP 123** if you use NTS later); restrict **SSH**; default-deny where appropriate.
-6. **SSH hardening** — Key-only auth, disable root password login, optional **fail2ban** (if in scope).
-7. **Kernel / hardware time** — **PPS** or **GPS HAT** (optional): GPIO, kernel PPS, Chrony `refclock` if you add a stratum-1 reference later.
-8. **Timezone** — Set **TZ** / `timedatectl` for consistent logs (often **UTC** for servers).
-9. **Logging and metrics** — Chrony/journald log retention; optional **Prometheus node_exporter** or simple **monitoring** of offset and reachability.
-10. **Abuse and rate limits** — **Rate limiting** or **kod**-style limits in the NTP daemon config to reduce amplification/reflection abuse exposure.
-11. **DNS and reverse DNS** — **A/AAAA** for the server hostname; **PTR** alignment if you publish a pool name or hostname for clients.
-12. **IPv6** — Explicit **AAAA** and firewall rules if you offer **dual-stack** NTP.
-13. **Disabling conflicting services** — Stop **systemd-timesyncd** if Chrony is the sole time keeper (or the inverse, depending on design).
-14. **Reboot / sanity checks** — Post-deploy **chronyc**/`ntpq` checks, **offset**, **stratum**, and **reach** verification from an external client.
+## Warnings
 
-Adjust this list to match whether the Pi is **barely public** (home lab) or **production pool** node.
+- **SSH**: With `ssh_disable_password_auth: true`, you **must** log in with an SSH key before relying on remote access. For an initial setup you can set `ssh_disable_password_auth: false` in `group_vars/all.yml`, deploy keys, then flip it back and re-run.
+- **GPS**: Set `gpsd_devices` to your actual receiver. Without a device, gpsd may fail; you can set `ntpsec_enable_gpsd: false` to use only pool upstreams.
+- **nftables / fail2ban**: Do not use `nft flush ruleset` outside this playbook; it would remove fail2ban’s `f2b-table`. This playbook only removes/recreates its own `pintpsvr_*` tables.
+- **NTP Pool**: Joining [the NTP Pool](https://www.pool.ntp.org/) and meeting their requirements is a separate manual step.
 
 ## License
 
-Add a license file if you plan to distribute this playbook.
+This project is licensed under the MIT License — see [LICENSE](LICENSE).

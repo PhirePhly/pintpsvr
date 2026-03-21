@@ -1,0 +1,6 @@
+---
+- name: restart ntpsec
+  ansible.builtin.systemd:
+    name: ntpsec.service
+    state: restarted
+    daemon_reload: true

@@ -1,0 +1,14 @@
+---
+- name: Install SSH hardening drop-in
+  ansible.builtin.template:
+    src: sshd_pintpsvr.conf.j2
+    dest: /etc/ssh/sshd_config.d/99-pintpsvr.conf
+    mode: "0644"
+  notify: reload sshd
+
+- name: Verify sshd configuration
+  ansible.builtin.command: sshd -t
+  changed_when: false
+
+- name: Flush handlers so sshd reload is applied
+  ansible.builtin.meta: flush_handlers

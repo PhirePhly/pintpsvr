@@ -1,0 +1,7 @@
+# Managed by Ansible (pintpsvr)
+PermitRootLogin no
+PubkeyAuthentication yes
+{% if ssh_disable_password_auth | bool %}
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+{% endif %}

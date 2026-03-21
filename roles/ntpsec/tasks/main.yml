@@ -1,0 +1,65 @@
+---
+- name: Configure gpsd defaults
+  ansible.builtin.template:
+    src: gpsd.default.j2
+    dest: /etc/default/gpsd
+    mode: "0644"
+  when: ntpsec_enable_gpsd | bool
+  notify: restart ntpsec
+
+- name: Enable and start gpsd
+  ansible.builtin.systemd:
+    name: gpsd.service
+    state: started
+    enabled: true
+  when: ntpsec_enable_gpsd | bool
+
+- name: Ensure gpsd is stopped and disabled when not used
+  ansible.builtin.systemd:
+    name: gpsd.service
+    state: stopped
+    enabled: false
+  when: not (ntpsec_enable_gpsd | bool)
+
+- name: Directory for ntpsec systemd overrides
+  ansible.builtin.file:
+    path: /etc/systemd/system/ntpsec.service.d
+    state: directory
+    mode: "0755"
+
+- name: systemd drop-in so ntpsec starts after gpsd
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/ntpsec.service.d/override.conf
+    mode: "0644"
+    content: |
+      [Unit]
+      After=network-online.target gpsd.service
+      Wants=gpsd.service
+  when: ntpsec_enable_gpsd | bool
+  notify:
+    - restart ntpsec
+
+- name: Remove gpsd ordering override when gpsd is disabled
+  ansible.builtin.file:
+    path: /etc/systemd/system/ntpsec.service.d/override.conf
+    state: absent
+  when: not (ntpsec_enable_gpsd | bool)
+  notify:
+    - restart ntpsec
+
+- name: Configure ntpsec
+  ansible.builtin.template:
+    src: ntp.conf.j2
+    dest: /etc/ntpsec/ntp.conf
+    mode: "0644"
+  notify: restart ntpsec
+
+- name: Enable and start ntpsec
+  ansible.builtin.systemd:
+    name: ntpsec.service
+    state: started
+    enabled: true
+    daemon_reload: true
+
+- name: Apply ntpsec handler queue before firewall role
+  ansible.builtin.meta: flush_handlers

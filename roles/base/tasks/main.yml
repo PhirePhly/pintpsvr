@@ -1,0 +1,41 @@
+---
+- name: Refresh apt package index
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Upgrade all installed packages
+  ansible.builtin.apt:
+    upgrade: dist
+    autoremove: true
+    autoclean: true
+
+- name: Disable and mask systemd-timesyncd (conflicts with ntpsec)
+  ansible.builtin.systemd:
+    name: systemd-timesyncd.service
+    state: stopped
+    enabled: false
+    masked: true
+
+- name: Disable ufw if installed (nftables replaces firewall policy)
+  ansible.builtin.command: ufw disable
+  register: ufw_disable
+  changed_when: ufw_disable.rc == 0
+  failed_when: false
+
+- name: Remove ufw when configured to replace firewall stack
+  ansible.builtin.apt:
+    name: ufw
+    state: absent
+    purge: true
+  when: ufw_remove | bool
+
+- name: Install ntpsec, nftables, fail2ban, and gpsd (PPS reference)
+  ansible.builtin.apt:
+    name:
+      - ntpsec
+      - nftables
+      - fail2ban
+      - gpsd
+      - gpsd-clients
+    state: present

@@ -1,0 +1,25 @@
+---
+# Drop only our tables so fail2ban's inet f2b-table is left intact.
+- name: Remove existing pintpsvr nftables tables
+  ansible.builtin.shell: |
+    nft flush table inet pintpsvr_raw 2>/dev/null || true
+    nft delete table inet pintpsvr_raw 2>/dev/null || true
+    nft flush table inet pintpsvr_filter 2>/dev/null || true
+    nft delete table inet pintpsvr_filter 2>/dev/null || true
+  changed_when: false
+
+- name: Install nftables ruleset
+  ansible.builtin.template:
+    src: nftables.conf.j2
+    dest: /etc/nftables.conf
+    mode: "0644"
+  notify: restart nftables
+
+- name: Enable and start nftables
+  ansible.builtin.systemd:
+    name: nftables.service
+    state: started
+    enabled: true
+
+- name: Flush handlers so nftables is active before fail2ban
+  ansible.builtin.meta: flush_handlers

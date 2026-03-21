@@ -1,0 +1,21 @@
+---
+# NTP upstream pools (ntpsec pool directive)
+ntp_pools:
+  - "0.pool.ntp.org"
+  - "1.pool.ntp.org"
+  - "2.pool.ntp.org"
+
+# GPS / PPS via gpsd (shared memory unit 0 for ntpsec refclock shm)
+ntpsec_enable_gpsd: true
+gpsd_devices: "/dev/ttyAMA0"
+gpsd_options: "-n"
+
+# Empty list = listen on all interfaces (ntpsec default). Otherwise:
+# interface ignore wildcard + interface listen <addr> for each entry.
+ntp_listen_interfaces: []
+
+# SSH: set false if you must use password auth over SSH (not recommended).
+ssh_disable_password_auth: true
+
+# Remove ufw package if present (replaced by nftables in this playbook).
+ufw_remove: false

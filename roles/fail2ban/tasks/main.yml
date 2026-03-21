@@ -1,0 +1,13 @@
+---
+- name: Configure fail2ban (sshd jail, nftables banaction)
+  ansible.builtin.template:
+    src: pintpsvr.local.j2
+    dest: /etc/fail2ban/jail.d/pintpsvr.local
+    mode: "0644"
+  notify: restart fail2ban
+
+- name: Enable and start fail2ban
+  ansible.builtin.systemd:
+    name: fail2ban.service
+    state: started
+    enabled: true

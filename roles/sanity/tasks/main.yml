@@ -1,0 +1,15 @@
+---
+- name: Check ntpsec service is active
+  ansible.builtin.command: systemctl is-active ntpsec.service
+  register: ntpsec_active
+  changed_when: false
+  failed_when: ntpsec_active.stdout | trim != "active"
+
+- name: Show ntpq peers (offset / reach / stratum)
+  ansible.builtin.command: ntpq -pn
+  register: ntpq_result
+  changed_when: false
+
+- name: ntpq output
+  ansible.builtin.debug:
+    msg: "{{ ntpq_result.stdout_lines }}"

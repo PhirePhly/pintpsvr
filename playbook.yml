@@ -1,18 +1,13 @@
 ---
-# Initial housekeeping for Raspberry Pi OS before configuring a public NTP server.
-# Run on the Pi itself (localhost) after cloning this repo.
+# Public NTP server on Raspberry Pi OS (localhost). See README.md.
 
-- name: Housekeeping — update package index and installed packages
+- name: Configure Raspberry Pi as public NTP server
   hosts: local
   gather_facts: true
-  tasks:
-    - name: Refresh apt package index
-      ansible.builtin.apt:
-        update_cache: true
-        cache_valid_time: 3600
-
-    - name: Upgrade all installed packages
-      ansible.builtin.apt:
-        upgrade: dist
-        autoremove: true
-        autoclean: true
+  roles:
+    - role: base
+    - role: ntpsec
+    - role: nftables
+    - role: ssh_hardening
+    - role: fail2ban
+    - role: sanity

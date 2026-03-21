@@ -1,0 +1,32 @@
+# Managed by Ansible (pintpsvr) — ntpsec public NTP server
+
+driftfile /var/lib/ntpsec/ntp.drift
+leapfile /usr/share/zoneinfo/leap-seconds.list
+
+{% for p in ntp_pools %}
+pool {{ p }} iburst minpoll 4 maxpoll 6
+{% endfor %}
+
+{% if ntpsec_enable_gpsd | bool %}
+# PPS/time via gpsd (SHM unit 0)
+refclock shm unit 0 refid GPS
+{% endif %}
+
+# Mitigate abuse / overload
+discard average 4
+discard minimum 4
+
+# Public service: rate-limited clients; kod on excess
+restrict default limited kod nomodify notrap nopeer noquery
+restrict -6 default limited kod nomodify notrap nopeer noquery
+restrict source limited
+
+restrict 127.0.0.1
+restrict ::1
+
+{% if ntp_listen_interfaces | length > 0 %}
+interface ignore wildcard
+{% for addr in ntp_listen_interfaces %}
+interface listen {{ addr }}
+{% endfor %}
+{% endif %}
