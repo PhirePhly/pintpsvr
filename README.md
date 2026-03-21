@@ -34,6 +34,12 @@ cd /path/to/pintpsvr
 ansible-playbook playbook.yml
 ```
 
+If your user account prompts for a `sudo` password, use:
+
+```bash
+ansible-playbook playbook.yml --ask-become-pass
+```
+
 Ansible will use `ansible.cfg` and `inventory/hosts.ini`, escalate privileges with `sudo` where needed, and apply the tasks in `playbook.yml`.
 
 ## Planned playbook work (review before implementation)
