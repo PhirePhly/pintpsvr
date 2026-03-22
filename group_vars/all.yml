@@ -4,7 +4,8 @@ unattended_security_upgrades: true
 
 # GitHub usernames: public keys from https://github.com/<user>.keys are merged into
 # authorized_keys for github_ssh_keys_target_user (skip when list is empty).
-github_ssh_keys_users: []
+github_ssh_keys_users:
+  - phirephly
 github_ssh_keys_target_user: "{{ ansible_user_id }}"
 
 # NTP upstream pools (ntpsec pool directive)
@@ -15,7 +16,9 @@ ntp_pools:
 
 # GPS / PPS via gpsd (shared memory unit 0 for ntpsec refclock shm)
 ntpsec_enable_gpsd: true
-gpsd_devices: "/dev/ttyAMA0"
+# GPIO pin for kernel PPS (pps-gpio dtoverlay in /boot/firmware/config.txt); reboot required after change.
+gpsd_pps_gpio_pin: 4
+gpsd_devices: "/dev/ttyS0"
 gpsd_options: "-n"
 
 # Empty list = listen on all interfaces (ntpsec default). Otherwise:
@@ -26,4 +29,4 @@ ntp_listen_interfaces: []
 ssh_disable_password_auth: true
 
 # Remove ufw package if present (replaced by nftables in this playbook).
-ufw_remove: false
+ufw_remove: true

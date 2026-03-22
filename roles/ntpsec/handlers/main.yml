@@ -4,3 +4,8 @@
     name: ntpsec.service
     state: restarted
     daemon_reload: true
+- name: restart gpsd
+  ansible.builtin.systemd:
+    name: gpsd.service
+    state: restarted
+    daemon_reload: true

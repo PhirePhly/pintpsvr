@@ -1,11 +1,24 @@
 ---
+- name: Stat Raspberry Pi firmware config for PPS GPIO
+  ansible.builtin.stat:
+    path: /boot/firmware/config.txt
+  register: gpsd_rpi_firmware_config
+
+- name: Ensure PPS GPIO dtoverlay is present in boot firmware config
+  ansible.builtin.lineinfile:
+    path: /boot/firmware/config.txt
+    regexp: '^#?\s*dtoverlay=pps-gpio.*$'
+    line: "dtoverlay=pps-gpio,gpiopin={{ gpsd_pps_gpio_pin }}"
+    backup: true
+  when: gpsd_rpi_firmware_config.stat.exists
+
 - name: Configure gpsd defaults
   ansible.builtin.template:
     src: gpsd.default.j2
     dest: /etc/default/gpsd
     mode: "0644"
   when: ntpsec_enable_gpsd | bool
-  notify: restart ntpsec
+  notify: restart gpsd
 
 - name: Enable and start gpsd
   ansible.builtin.systemd:

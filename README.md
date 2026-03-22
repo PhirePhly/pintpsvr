@@ -23,10 +23,8 @@ Install Ansible (and optional helpers):
 
 ```bash
 sudo apt update
-sudo apt install -y ansible sshpass openssh-client
+sudo apt install -y ansible
 ```
-
-`sshpass` is only needed for password-based remote Ansible; it is not required for `connection=local` on the Pi.
 
 Optional venv install:
 
